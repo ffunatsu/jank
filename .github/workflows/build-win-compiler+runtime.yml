@@ -188,7 +188,11 @@ jobs:
         env:
           MSYSTEM: CLANG64
         run: |
-          zip -r jank-windows-msys2-clang64.zip compiler+runtime/inst compiler+runtime/build/llvm-install
+          rm -rf release_pkg
+          mkdir -p release_pkg/clang64 release_pkg/llvm-packages
+          cp -a compiler+runtime/inst/a/_temp/msys64/clang64/* release_pkg/clang64/
+          cp -a compiler+runtime/build/llvm-install/*.pkg.tar.zst release_pkg/llvm-packages/
+          (cd release_pkg && zip -r ../jank-windows-msys2-clang64.zip .)
 
       - name: Create GitHub Release (Windows MSYS2 CLANG64)
         if: success() && runner.os == 'Windows'
@@ -197,3 +201,18 @@ jobs:
           tag_name: windows-msys2-clang64-${{ github.run_number }}
           name: jank Windows MSYS2 CLANG64 (run #${{ github.run_number }})
           files: jank-windows-msys2-clang64.zip
+          body: |
+            ## Installation (Windows MSYS2 CLANG64)
+
+            Open the **MSYS2 CLANG64** shell, extract `jank-windows-msys2-clang64.zip`, and run:
+
+            ```bash
+            # 1. Install runtime dependencies
+            pacman -S --needed mingw-w64-clang-x86_64-git-lfs mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-libffi mingw-w64-clang-x86_64-libzip mingw-w64-clang-x86_64-boost mingw-w64-clang-x86_64-gc mingw-w64-clang-x86_64-libc++
+
+            # 2. Install custom Clang/LLVM packages
+            pacman -U --noconfirm llvm-packages/*.pkg.tar.zst
+
+            # 3. Install jank binary and JIT headers
+            cp -a clang64/* /clang64/
+            ```
