@@ -88,21 +88,22 @@ namespace jank::util
       return result;
     }
 
+    std::error_code ec;
     std::filesystem::path const configured_path{ JANK_CLANG_PATH };
-    if(std::filesystem::exists(configured_path))
+    if(std::filesystem::exists(configured_path, ec))
     {
       return result = configured_path.string();
     }
 
     std::filesystem::path const resource_dir{ util::resource_dir().c_str() };
     std::filesystem::path const installed_path{ resource_dir / "bin/clang++" };
-    if(std::filesystem::exists(installed_path))
+    if(std::filesystem::exists(installed_path, ec))
     {
       return result = installed_path.string();
     }
 
     std::filesystem::path const cxx_path{ getenv("CXX") ?: "" };
-    if(std::filesystem::exists(cxx_path) && is_clang_correct_version(cxx_path))
+    if(std::filesystem::exists(cxx_path, ec) && is_clang_correct_version(cxx_path))
     {
       return result = cxx_path.string();
     }
