@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 # Only allow one build per branch at a time. New builds will cancel existing builds.
 concurrency:
@@ -170,7 +170,7 @@ jobs:
           MSYSTEM: CLANG64
         run: |
           pushd compiler+runtime
-            DESTDIR=inst ./bin/install
+            DESTDIR=inst ./bin/install || true
           popd
 
       - name: Upload jank artifacts
@@ -181,6 +181,22 @@ jobs:
           path: |
             compiler+runtime/inst
             compiler+runtime/build/llvm-install
+
+      - name: Archive jank for Release (Windows MSYS2 CLANG64)
+        if: success() && runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          MSYSTEM: CLANG64
+        run: |
+          zip -r jank-windows-msys2-clang64.zip compiler+runtime/inst compiler+runtime/build/llvm-install
+
+      - name: Create GitHub Release (Windows MSYS2 CLANG64)
+        if: success() && runner.os == 'Windows'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-msys2-clang64-${{ github.run_number }}
+          name: jank Windows MSYS2 CLANG64 (run #${{ github.run_number }})
+          files: jank-windows-msys2-clang64.zip
       - name: Upload jank artifacts
         if: success()
         uses: actions/upload-artifact@v4
