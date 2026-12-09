@@ -197,11 +197,3 @@ jobs:
           tag_name: windows-msys2-clang64-${{ github.run_number }}
           name: jank Windows MSYS2 CLANG64 (run #${{ github.run_number }})
           files: jank-windows-msys2-clang64.zip
-      - name: Upload jank artifacts
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jank-windows
-          path: |
-            compiler+runtime/build/jank.exe
-            compiler+runtime/build/*.dll
