@@ -162,6 +162,25 @@ jobs:
             export JANK_SKIP_AOT_CHECK=1
           fi
           PATH="$PATH:$JAVA_DIR" JANK_INSTALL_DEPS=true ./bin/jank/check_everything.clj
+
+      - name: Package jank (MS-Windows)
+        if: success() && runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          MSYSTEM: CLANG64
+        run: |
+          pushd compiler+runtime
+            DESTDIR=inst ./bin/install
+          popd
+
+      - name: Upload jank artifacts
+        if: success() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jank-windows
+          path: |
+            compiler+runtime/inst
+            compiler+runtime/build/llvm-install
       - name: Upload jank artifacts
         if: success()
         uses: actions/upload-artifact@v4
