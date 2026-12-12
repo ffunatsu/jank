@@ -211,7 +211,7 @@ jobs:
             pacman -S --needed mingw-w64-clang-x86_64-git-lfs mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-libffi mingw-w64-clang-x86_64-libzip mingw-w64-clang-x86_64-boost mingw-w64-clang-x86_64-gc mingw-w64-clang-x86_64-libc++
 
             # 2. Install custom Clang/LLVM packages
-            pacman -U --noconfirm llvm-packages/*.pkg.tar.zst
+            pacman -U --needed llvm-packages/*.pkg.tar.zst
 
             # 3. Install jank binary and JIT headers
             cp -a clang64/* /clang64/
