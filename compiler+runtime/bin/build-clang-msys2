@@ -144,38 +144,32 @@ function prepare()
 
   # Enable JITLink (ObjectLinkingLayer) on Windows COFF in clang::IncrementalExecutor
   # so that SEH (.pdata) tables can be registered via ObjectLinkingLayer::Plugin.
-  python3 - "${llvm_src_dir}/clang/lib/Interpreter/IncrementalExecutor.cpp" <<'EOF'
-import sys
-
-path = sys.argv[1]
-with open(path, "r", encoding="utf-8") as f:
-    src = f.read()
-
-if "setObjectLinkingLayerCreator" not in src:
-    inc = '#include "llvm/ExecutionEngine/Orc/LLJIT.h"'
-    if inc in src and "ObjectLinkingLayer.h" not in src:
-        src = src.replace(
-            inc,
-            inc + '\n#include "llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h"\n#include "llvm/ExecutionEngine/JITLink/JITLinkMemoryManager.h"',
-            1,
-        )
-    target = "  auto JIT = llvm::orc::LLJITBuilder()"
-    if target in src:
-        replacement = """  auto JIT = llvm::orc::LLJITBuilder()
-#ifdef _WIN32
-                 .setObjectLinkingLayerCreator(
-                     [](llvm::orc::ExecutionSession &ES,
-                        const llvm::Triple &) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
-                       auto MemMgr = llvm::jitlink::InProcessMemoryManager::Create();
-                       if (!MemMgr)
-                         return MemMgr.takeError();
-                       return std::make_unique<llvm::orc::ObjectLinkingLayer>(ES, std::move(*MemMgr));
-                     })
-#endif"""
-        src = src.replace(target, replacement, 1)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(src)
-EOF
+  inc_exec="${llvm_src_dir}/clang/lib/Interpreter/IncrementalExecutor.cpp"
+  if ! grep -q "setObjectLinkingLayerCreator" "${inc_exec}"; then
+    awk '
+      /#include "llvm\/ExecutionEngine\/Orc\/LLJIT.h"/ {
+        print
+        print "#include \"llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h\""
+        print "#include \"llvm/ExecutionEngine/JITLink/JITLinkMemoryManager.h\""
+        next
+      }
+      /auto JIT = llvm::orc::LLJITBuilder\(\)/ {
+        print
+        print "#ifdef _WIN32"
+        print "                 .setObjectLinkingLayerCreator("
+        print "                     [](llvm::orc::ExecutionSession &ES,"
+        print "                        const llvm::Triple &) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {"
+        print "                       auto MemMgr = llvm::jitlink::InProcessMemoryManager::Create();"
+        print "                       if (!MemMgr)"
+        print "                         return MemMgr.takeError();"
+        print "                       return std::make_unique<llvm::orc::ObjectLinkingLayer>(ES, std::move(*MemMgr));"
+        print "                     })"
+        print "#endif"
+        next
+      }
+      { print }
+    ' "${inc_exec}" > "${inc_exec}.tmp" && mv "${inc_exec}.tmp" "${inc_exec}"
+  fi
 }
 
 function build()
