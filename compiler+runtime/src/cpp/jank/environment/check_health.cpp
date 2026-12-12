@@ -33,6 +33,19 @@ namespace jank::environment
   /* NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) */
   static bool fatal_error{};
 
+  static bool safe_exists(std::filesystem::path const &p)
+  {
+    try
+    {
+      std::error_code ec;
+      return std::filesystem::exists(p, ec) && !ec;
+    }
+    catch(...)
+    {
+      return false;
+    }
+  }
+
   /* Each status report must start with one of:
    *
    * - ✅ for expected behavior
@@ -113,8 +126,7 @@ namespace jank::environment
       dir = (jank_path / dir);
       relative = true;
     }
-    std::error_code ec;
-    auto const exists{ std::filesystem::exists(dir, ec) };
+    auto const exists{ safe_exists(dir) };
     auto const dev_build{ jank_path.filename() == "build"
                           && jank_path.parent_path().filename() == "compiler+runtime" };
     auto const error{ !exists && !dev_build };
@@ -162,8 +174,7 @@ namespace jank::environment
   static jtl::immutable_string jank_user_cache_dir()
   {
     auto const path{ util::user_cache_dir(util::binary_version()) };
-    std::error_code ec;
-    auto const configured_path_exists{ std::filesystem::exists(path.c_str(), ec) };
+    auto const configured_path_exists{ safe_exists(path.c_str()) };
     return util::format("{}─ ✅{} jank user cache dir: {}{}{} {}{}{}",
                         configured_path_exists ? text_style::green : text_style::yellow,
                         text_style::reset,
@@ -177,8 +188,7 @@ namespace jank::environment
 
   static jtl::immutable_string clang_path()
   {
-    std::error_code ec;
-    auto const configured_path_exists{ std::filesystem::exists(JANK_CLANG_PATH, ec) };
+    auto const configured_path_exists{ safe_exists(JANK_CLANG_PATH) };
     jtl::string_builder sb;
     util::format_to(sb,
                     "{}─ {}{} configured clang path: {}{}{} {}{}{}",
@@ -194,7 +204,7 @@ namespace jank::environment
 
     auto const found_clang{ util::find_clang() };
     auto const found_path_exists{ found_clang.is_some()
-                                    ? std::filesystem::exists(found_clang.unwrap().c_str(), ec)
+                                    ? safe_exists(found_clang.unwrap().c_str())
                                     : false };
     if(found_path_exists && found_clang.unwrap() != JANK_CLANG_PATH)
     {
@@ -223,8 +233,7 @@ namespace jank::environment
 
   static jtl::immutable_string clang_resource_root()
   {
-    std::error_code ec;
-    auto const configured_path_exists{ std::filesystem::exists(JANK_CLANG_RESOURCE_DIR, ec) };
+    auto const configured_path_exists{ safe_exists(JANK_CLANG_RESOURCE_DIR) };
     jtl::string_builder sb;
     util::format_to(sb,
                     "{}─ {}{} configured clang resource dir: {}{}{} {}{}{}",
@@ -240,9 +249,7 @@ namespace jank::environment
 
     auto const found_clang_resource_dir{ util::find_clang_resource_dir() };
     auto const found_path_exists{ found_clang_resource_dir.is_some()
-                                    ? std::filesystem::exists(
-                                        found_clang_resource_dir.unwrap().c_str(),
-                                        ec)
+                                    ? safe_exists(found_clang_resource_dir.unwrap().c_str())
                                     : false };
     if(found_path_exists && found_clang_resource_dir.unwrap() != JANK_CLANG_RESOURCE_DIR)
     {
