@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include <llvm/TargetParser/Host.h>
+#include <llvm/Support/FileSystem.h>
 #include <llvm/Support/Program.h>
 
 #include <CppInterOp/Compatibility.h>
@@ -35,15 +36,7 @@ namespace jank::environment
 
   static bool safe_exists(std::filesystem::path const &p)
   {
-    try
-    {
-      std::error_code ec;
-      return std::filesystem::exists(p, ec) && !ec;
-    }
-    catch(...)
-    {
-      return false;
-    }
+    return llvm::sys::fs::exists(p.string());
   }
 
   /* Each status report must start with one of:
