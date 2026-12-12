@@ -46,6 +46,18 @@
   #include <dlfcn.h>
 #endif
 
+#ifdef JANK_WINDOWS_LIKE
+  #ifndef WIN32_LEAN_AND_MEAN
+    #define WIN32_LEAN_AND_MEAN
+  #endif
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
+  #include <windows.h>
+  #include <mutex>
+  #include <unordered_map>
+#endif
+
 namespace jank::jit
 {
   static jtl::immutable_string shared_lib_name(jtl::immutable_string const &lib)
@@ -364,7 +376,125 @@ namespace jank::jit
 
     auto const ee{ (*locked_interpreter)->getExecutionEngine() };
 
-    if constexpr(jtl::current_platform != jtl::platform::windows_like)
+    if constexpr(jtl::current_platform == jtl::platform::windows_like)
+    {
+#ifdef JANK_WINDOWS_LIKE
+      struct seh_registration_plugin : public llvm::orc::ObjectLinkingLayer::Plugin
+      {
+        void modifyPassConfig(llvm::orc::MaterializationResponsibility &mr,
+                              llvm::jitlink::LinkGraph &,
+                              llvm::jitlink::PassConfiguration &config) override
+        {
+          std::optional<llvm::orc::ResourceKey> resource_key;
+          if(auto err = mr.withResourceKeyDo([&](llvm::orc::ResourceKey k) { resource_key = k; }))
+          {
+            llvm::consumeError(std::move(err));
+          }
+
+          config.PostFixupPasses.emplace_back(
+            [this, resource_key](llvm::jitlink::LinkGraph &graph) -> llvm::Error {
+              auto const pdata{ graph.findSectionByName(".pdata") };
+              if(!pdata || pdata->empty())
+              {
+                return llvm::Error::success();
+              }
+
+              llvm::jitlink::SectionRange const pdata_range{ *pdata };
+              if(pdata_range.empty())
+              {
+                return llvm::Error::success();
+              }
+
+              DWORD64 base_addr{ 0 };
+              for(auto const *sym : graph.defined_symbols())
+              {
+                if(sym->hasName() && *sym->getName() == "__ImageBase")
+                {
+                  base_addr = sym->getAddress().getValue();
+                  break;
+                }
+              }
+              if(base_addr == 0)
+              {
+                for(auto const &sec : graph.sections())
+                {
+                  if(sec.empty())
+                  {
+                    continue;
+                  }
+                  llvm::jitlink::SectionRange const sec_range{ sec };
+                  if(sec_range.empty())
+                  {
+                    continue;
+                  }
+                  auto const start{ sec_range.getStart().getValue() };
+                  if(base_addr == 0 || start < base_addr)
+                  {
+                    base_addr = start;
+                  }
+                }
+              }
+
+              auto const fn_table{ pdata_range.getStart().toPtr<PRUNTIME_FUNCTION>() };
+              auto const entry_count{
+                static_cast<DWORD>(pdata_range.getSize() / sizeof(RUNTIME_FUNCTION))
+              };
+              if(entry_count > 0 && base_addr != 0)
+              {
+                if(RtlAddFunctionTable(fn_table, entry_count, base_addr) && resource_key)
+                {
+                  std::lock_guard<std::mutex> const lock{ mutex };
+                  tables[*resource_key].push_back(fn_table);
+                }
+              }
+              return llvm::Error::success();
+            });
+        }
+
+        llvm::Error notifyFailed(llvm::orc::MaterializationResponsibility &) override
+        {
+          return llvm::Error::success();
+        }
+
+        llvm::Error notifyRemovingResources(llvm::orc::JITDylib &,
+                                            llvm::orc::ResourceKey key) override
+        {
+          std::lock_guard<std::mutex> const lock{ mutex };
+          if(auto const it{ tables.find(key) }; it != tables.end())
+          {
+            for(auto const fn_table : it->second)
+            {
+              RtlDeleteFunctionTable(fn_table);
+            }
+            tables.erase(it);
+          }
+          return llvm::Error::success();
+        }
+
+        void notifyTransferringResources(llvm::orc::JITDylib &,
+                                         llvm::orc::ResourceKey dst_key,
+                                         llvm::orc::ResourceKey src_key) override
+        {
+          std::lock_guard<std::mutex> const lock{ mutex };
+          if(auto const it{ tables.find(src_key) }; it != tables.end())
+          {
+            auto &dst{ tables[dst_key] };
+            dst.insert(dst.end(), it->second.begin(), it->second.end());
+            tables.erase(it);
+          }
+        }
+
+        std::mutex mutex;
+        std::unordered_map<llvm::orc::ResourceKey, std::vector<PRUNTIME_FUNCTION>> tables;
+      };
+
+      if(auto * const oll{ llvm::dyn_cast<llvm::orc::ObjectLinkingLayer>(&ee->getObjLinkingLayer()) })
+      {
+        oll->addPlugin(std::make_shared<seh_registration_plugin>());
+      }
+#endif
+    }
+    else
     {
       if(util::cli::opts.debug || util::cli::opts.perf_profiling_enabled)
       {
@@ -400,7 +530,125 @@ namespace jank::jit
      *
      * https://github.com/mortenpi/julia/blob/1edc6f1b7752ed67059020ba7ce174dffa225954/src/jitlayers.cpp#L2330
      */
-    if constexpr(jtl::current_platform != jtl::platform::windows_like)
+    if constexpr(jtl::current_platform == jtl::platform::windows_like)
+    {
+#ifdef JANK_WINDOWS_LIKE
+      struct seh_registration_plugin : public llvm::orc::ObjectLinkingLayer::Plugin
+      {
+        void modifyPassConfig(llvm::orc::MaterializationResponsibility &mr,
+                              llvm::jitlink::LinkGraph &,
+                              llvm::jitlink::PassConfiguration &config) override
+        {
+          std::optional<llvm::orc::ResourceKey> resource_key;
+          if(auto err = mr.withResourceKeyDo([&](llvm::orc::ResourceKey k) { resource_key = k; }))
+          {
+            llvm::consumeError(std::move(err));
+          }
+
+          config.PostFixupPasses.emplace_back(
+            [this, resource_key](llvm::jitlink::LinkGraph &graph) -> llvm::Error {
+              auto const pdata{ graph.findSectionByName(".pdata") };
+              if(!pdata || pdata->empty())
+              {
+                return llvm::Error::success();
+              }
+
+              llvm::jitlink::SectionRange const pdata_range{ *pdata };
+              if(pdata_range.empty())
+              {
+                return llvm::Error::success();
+              }
+
+              DWORD64 base_addr{ 0 };
+              for(auto const *sym : graph.defined_symbols())
+              {
+                if(sym->hasName() && *sym->getName() == "__ImageBase")
+                {
+                  base_addr = sym->getAddress().getValue();
+                  break;
+                }
+              }
+              if(base_addr == 0)
+              {
+                for(auto const &sec : graph.sections())
+                {
+                  if(sec.empty())
+                  {
+                    continue;
+                  }
+                  llvm::jitlink::SectionRange const sec_range{ sec };
+                  if(sec_range.empty())
+                  {
+                    continue;
+                  }
+                  auto const start{ sec_range.getStart().getValue() };
+                  if(base_addr == 0 || start < base_addr)
+                  {
+                    base_addr = start;
+                  }
+                }
+              }
+
+              auto const fn_table{ pdata_range.getStart().toPtr<PRUNTIME_FUNCTION>() };
+              auto const entry_count{
+                static_cast<DWORD>(pdata_range.getSize() / sizeof(RUNTIME_FUNCTION))
+              };
+              if(entry_count > 0 && base_addr != 0)
+              {
+                if(RtlAddFunctionTable(fn_table, entry_count, base_addr) && resource_key)
+                {
+                  std::lock_guard<std::mutex> const lock{ mutex };
+                  tables[*resource_key].push_back(fn_table);
+                }
+              }
+              return llvm::Error::success();
+            });
+        }
+
+        llvm::Error notifyFailed(llvm::orc::MaterializationResponsibility &) override
+        {
+          return llvm::Error::success();
+        }
+
+        llvm::Error notifyRemovingResources(llvm::orc::JITDylib &,
+                                            llvm::orc::ResourceKey key) override
+        {
+          std::lock_guard<std::mutex> const lock{ mutex };
+          if(auto const it{ tables.find(key) }; it != tables.end())
+          {
+            for(auto const fn_table : it->second)
+            {
+              RtlDeleteFunctionTable(fn_table);
+            }
+            tables.erase(it);
+          }
+          return llvm::Error::success();
+        }
+
+        void notifyTransferringResources(llvm::orc::JITDylib &,
+                                         llvm::orc::ResourceKey dst_key,
+                                         llvm::orc::ResourceKey src_key) override
+        {
+          std::lock_guard<std::mutex> const lock{ mutex };
+          if(auto const it{ tables.find(src_key) }; it != tables.end())
+          {
+            auto &dst{ tables[dst_key] };
+            dst.insert(dst.end(), it->second.begin(), it->second.end());
+            tables.erase(it);
+          }
+        }
+
+        std::mutex mutex;
+        std::unordered_map<llvm::orc::ResourceKey, std::vector<PRUNTIME_FUNCTION>> tables;
+      };
+
+      if(auto * const oll{ llvm::dyn_cast<llvm::orc::ObjectLinkingLayer>(&ee->getObjLinkingLayer()) })
+      {
+        oll->addPlugin(std::make_shared<seh_registration_plugin>());
+      }
+#endif
+    }
+    else
     {
       if(util::cli::opts.perf_profiling_enabled)
       {
