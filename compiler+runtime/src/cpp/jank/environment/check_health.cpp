@@ -161,7 +161,8 @@ namespace jank::environment
   static jtl::immutable_string jank_user_cache_dir()
   {
     auto const path{ util::user_cache_dir(util::binary_version()) };
-    auto const configured_path_exists{ std::filesystem::exists(path.c_str()) };
+    std::error_code ec;
+    auto const configured_path_exists{ std::filesystem::exists(path.c_str(), ec) };
     return util::format("{}─ ✅{} jank user cache dir: {}{}{} {}{}{}",
                         configured_path_exists ? text_style::green : text_style::yellow,
                         text_style::reset,
@@ -175,7 +176,8 @@ namespace jank::environment
 
   static jtl::immutable_string clang_path()
   {
-    auto const configured_path_exists{ std::filesystem::exists(JANK_CLANG_PATH) };
+    std::error_code ec;
+    auto const configured_path_exists{ std::filesystem::exists(JANK_CLANG_PATH, ec) };
     jtl::string_builder sb;
     util::format_to(sb,
                     "{}─ {}{} configured clang path: {}{}{} {}{}{}",
@@ -191,7 +193,7 @@ namespace jank::environment
 
     auto const found_clang{ util::find_clang() };
     auto const found_path_exists{ found_clang.is_some()
-                                    ? std::filesystem::exists(found_clang.unwrap().c_str())
+                                    ? std::filesystem::exists(found_clang.unwrap().c_str(), ec)
                                     : false };
     if(found_path_exists && found_clang.unwrap() != JANK_CLANG_PATH)
     {
