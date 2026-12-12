@@ -141,35 +141,6 @@ function prepare()
   sed -i "s/PLACEHOLDER-PKGREL/jank_${LLVM_COMMIT_HASH}/" ${llvm_mingw_pkg_build_dir}/PKGBUILD
 
   llvm_version=${LLVM_VERSION_MAJOR}
-
-  # Enable JITLink (ObjectLinkingLayer) on Windows COFF in clang::IncrementalExecutor
-  # so that SEH (.pdata) tables can be registered via ObjectLinkingLayer::Plugin.
-  inc_exec="${llvm_src_dir}/clang/lib/Interpreter/IncrementalExecutor.cpp"
-  if ! grep -q "setObjectLinkingLayerCreator" "${inc_exec}"; then
-    awk '
-      /#include "llvm\/ExecutionEngine\/Orc\/LLJIT.h"/ {
-        print
-        print "#include \"llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h\""
-        print "#include \"llvm/ExecutionEngine/JITLink/JITLinkMemoryManager.h\""
-        next
-      }
-      /auto JIT = llvm::orc::LLJITBuilder\(\)/ {
-        print
-        print "#ifdef _WIN32"
-        print "                 .setObjectLinkingLayerCreator("
-        print "                     [](llvm::orc::ExecutionSession &ES,"
-        print "                        const llvm::Triple &) -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {"
-        print "                       auto MemMgr = llvm::jitlink::InProcessMemoryManager::Create();"
-        print "                       if (!MemMgr)"
-        print "                         return MemMgr.takeError();"
-        print "                       return std::make_unique<llvm::orc::ObjectLinkingLayer>(ES, std::move(*MemMgr));"
-        print "                     })"
-        print "#endif"
-        next
-      }
-      { print }
-    ' "${inc_exec}" > "${inc_exec}.tmp" && mv "${inc_exec}.tmp" "${inc_exec}"
-  fi
 }
 
 function build()
