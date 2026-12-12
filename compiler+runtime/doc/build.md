@@ -51,7 +51,7 @@ Building is supported via [MSYS2](https://www.msys2.org/) using the **CLANG64** 
 Install MSYS2, open the **CLANG64** shell, and install dependencies:
 
 ```bash
-pacman -S mingw-w64-clang-x86_64-git-lfs mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-libffi mingw-w64-clang-x86_64-libzip mingw-w64-clang-x86_64-boost
+pacman -S base-devel curl unzip zip mingw-w64-clang-x86_64-ccache mingw-w64-clang-x86_64-git-lfs mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-libffi mingw-w64-clang-x86_64-doctest mingw-w64-clang-x86_64-libzip mingw-w64-clang-x86_64-gc mingw-w64-clang-x86_64-boost mingw-w64-clang-x86_64-go mingw-w64-clang-x86_64-libc++
 ```
 > Note: The CLANG64 shell is required, all commands should be run within it.
 
